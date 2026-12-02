@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ПЕРВЫЙ ДЕНЬ: Интерактивное 3D-издание</title>
+<style>
+:root{
+  --bg-top:#f6f3ff;
+  --bg-bottom:#eef8f6;
+  --card:rgba(255, 255, 255, 0.86);
+  --card-solid:#ffffff;
+  --card-border:rgba(155, 142, 214, 0.28);
+  --accent:#4ecdc4;
+  --accent-dark:#2ba89f;
+  --accent2:#9b8ed6;
+  --accent3:#ffb5a7;
+  --ok:#6BCB77;
+  --err:#FF7B7B;
+  --warn:#FFB84C;
+  --easter:#E07BE0;
+  --text:#2b2d42;
+  --muted:#6c728a;
+  --chip-bg:#f2f0ff;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  background:linear-gradient(135deg, var(--bg-top) 0%, #fff6f2 50%, var(--bg-bottom) 100%);
+  color:var(--text); min-height:100vh;
+  display:flex; align-items:center; justify-content:center; padding:12px;
+  overflow-x:hidden; position:relative;
+  transition: background 0.8s ease;
+}
+
+#bg-canvas{
+  position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden;
+}
+.bg-blob{
+  position:absolute; border-radius:50%; filter:blur(65px); opacity:0.55;
+  animation: blobFloat 18s ease-in-out infinite alternate;
+}
+.blob-1{width:380px; height:380px; background:#d8d0ff; top:-80px; left:-60px;}
+.blob-2{width:340px; height:340px; background:#c4f2ec; bottom:-60px; right:-40px; animation-delay:-5s;}
+.blob-3{width:280px; height:280px; background:#ffe0d6; top:45%; left:55%; animation-delay:-10s;}
+@keyframes blobFloat{
+  0%{transform:translate(0,0) scale(1)}
+  100%{transform:translate(40px, -30px) scale(1.12)}
+}
+
+.bg-floater{
+  position:absolute; font-size:1.6rem; opacity:0.22; user-select:none;
+  animation: drift linear infinite;
+}
+@keyframes drift{
+  0%{transform:translateY(105vh) rotate(0deg)}
+  100%{transform:translateY(-15vh) rotate(360deg)}
+}
+
+body.fx-good #bg-canvas{background:rgba(107,203,119,0.14)}
+body.fx-bad #bg-canvas{background:rgba(255,123,123,0.16)}
+body.fx-easter #bg-canvas{background:rgba(224,123,224,0.18)}
+body.fx-shake{ animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes shake{
+  10%, 90% { transform: translate3d(-2px, 0, 0); }
+  20%, 80% { transform: translate3d(4px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-5px, 0, 0); }
+  40%, 60% { transform: translate3d(5px, 0, 0); }
+}
+
+.particle{
+  position:fixed; pointer-events:none; z-index:20; font-size:1.5rem;
+  opacity:0; animation: floatUp 2.2s ease-out forwards;
+}
+@keyframes floatUp{
+  0%{ transform:translateY(10px) scale(0.7); opacity:0; }
+  20%{ opacity:0.95; }
+  100%{ transform:translateY(-130px) scale(1.25) rotate(15deg); opacity:0; }
+}
+
+.screen{display:none; width:min(880px, 98vw); position:relative; z-index:2}
+.screen.active{display:block; animation: fadeIn 0.35s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.title-card{
+  background:var(--card); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  border:2px solid var(--card-border); border-radius:28px;
+  padding:2.2rem 1.5rem; box-shadow:0 20px 50px rgba(120, 110, 170, 0.14);
+}
+h1{
+  font-size:clamp(1.65rem, 4.5vw, 2.45rem); margin:.5rem 0;
+  background:linear-gradient(90deg, #5e548e, #2ba89f);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.logo{font-size:4rem; cursor:pointer; display:inline-block; transition:transform .2s; user-select:none}
+.logo:hover{transform:scale(1.15) rotate(-6deg)}
+.btn{
+  display:inline-block; margin:.4rem; padding:.95rem 2.2rem; border:none;
+  border-radius:16px; cursor:pointer; font-size:1rem; font-weight:700;
+  color:#ffffff; background:linear-gradient(135deg, var(--accent2), var(--accent-dark));
+  box-shadow:0 8px 22px rgba(78, 205, 196, 0.32);
+  transition:transform .15s, box-shadow .15s;
+}
+.btn:hover{transform:translateY(-2px); box-shadow:0 12px 28px rgba(78, 205, 196, 0.42)}
+.btn:active{transform:scale(0.97)}
+
+.top-bar{
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem;
+  background:var(--card); backdrop-filter:blur(12px);
+  border:1.5px solid var(--card-border);
+  padding:.65rem 1rem; border-radius:18px; margin-bottom:.7rem; font-size:.9rem;
+  box-shadow:0 6px 20px rgba(120,110,170,0.07);
+}
+.time-badge{color:#5e548e; font-weight:700; cursor:pointer; user-select:none}
+.location-badge{color:var(--muted); font-size:.86rem; font-weight:600; cursor:pointer}
+.voice-controls{display:flex; gap:.4rem; align-items:center}
+.icon-btn{
+  background:#f4f1ff; border:1px solid #dcd5fa; color:var(--text);
+  padding:.38rem .7rem; border-radius:12px; cursor:pointer; font-size:.82rem; font-weight:600;
+  transition:.15s;
+}
+.icon-btn:hover{border-color:var(--accent-dark); background:#e8f8f6}
+.icon-btn.muted-voice{opacity:.55; border-color:var(--err)}
+
+.hud{
+  display:grid; grid-template-columns:repeat(4, 1fr); gap:.6rem;
+  margin-bottom:.8rem;
+}
+@media(max-width:620px){ .hud{grid-template-columns:1fr 1fr;} }
+.stat-box{
+  background:var(--card); backdrop-filter:blur(12px);
+  border:1.5px solid var(--card-border);
+  padding:.6rem .8rem; border-radius:16px; font-size:.82rem; color:var(--muted);
+  box-shadow:0 4px 14px rgba(120,110,170,0.06);
+  cursor:pointer; transition:transform .15s;
+}
+.stat-box:hover{transform:translateY(-2px)}
+.stat-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; font-weight:600}
+.stat-top b{color:var(--text); font-size:.95rem}
+.bar{background:#e9e6f5; border-radius:8px; height:8px; overflow:hidden}
+.bar > div{height:100%; border-radius:8px; transition:width .4s ease, background .4s ease}
+
+.layout{display:grid; grid-template-columns:1fr 255px; gap:.85rem; align-items:start}
+@media(max-width:760px){ .layout{grid-template-columns:1fr;} }
+.card{
+  background:var(--card); backdrop-filter:blur(14px);
+  border:1.5px solid var(--card-border);
+  border-radius:22px; padding:1.35rem;
+  box-shadow:0 14px 36px rgba(120,110,170,0.1); text-align:left;
+}
+.scene-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:.7rem; gap:.5rem; flex-wrap:wrap}
+.scene-tag{
+  display:inline-block; font-size:.75rem; text-transform:uppercase; letter-spacing:.05em;
+  color:#5e548e; background:#ece7ff; padding:.25rem .7rem;
+  border-radius:10px; font-weight:700;
+}
+.speaker-badge{
+  font-size:.8rem; color:var(--accent-dark); font-weight:700;
+  background:#e6f8f6; padding:.25rem .7rem; border-radius:10px;
+}
+.dialog{font-size:1.05rem; line-height:1.58; margin-bottom:1rem; color:var(--text)}
+.reaction-box{
+  background:#eefbf9; border-left:4px solid var(--accent);
+  padding:.95rem 1rem; border-radius:0 14px 14px 0; margin-bottom:1rem;
+  font-size:.98rem; line-height:1.52; color:var(--text);
+}
+.reaction-box.easter{
+  background:#fdf0fd; border-left-color:var(--easter);
+}
+
+.inspect-label{font-size:.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; margin-bottom:.4rem}
+.inspect-zone{
+  display:flex; flex-wrap:wrap; gap:.45rem; margin-bottom:1rem;
+  padding-bottom:.9rem; border-bottom:1.5px dashed #dcd6f7;
+}
+.inspect-btn{
+  background:#fff9f2; border:1.5px solid #ffd8be; color:#5a463a;
+  padding:.45rem .8rem; border-radius:20px; font-size:.82rem; font-weight:600;
+  cursor:pointer; transition:.15s;
+}
+.inspect-btn:hover:not(.used){border-color:var(--warn); background:#fff1e0; transform:translateY(-1px)}
+.inspect-btn.used{opacity:.5; border-style:dashed; cursor:default; background:#f3f2f7}
+
+.choices{display:grid; gap:.6rem}
+.choice{
+  padding:.9rem 1.05rem; border-radius:15px; background:#ffffff; cursor:pointer;
+  border:1.5px solid #e2ddf8; transition:.15s; font-size:.95rem; font-weight:500;
+  box-shadow:0 3px 10px rgba(120,110,170,0.05);
+}
+.choice:hover:not(.disabled){border-color:var(--accent-dark); background:#f3fcfb; transform:translateX(3px)}
+.choice.disabled{opacity:.5; cursor:not-allowed; background:#f7f6fa}
+.choice.secret{border-color:#ebb2eb; background:linear-gradient(90deg, #ffffff, #fcf2fc)}
+.choice small{display:block; color:var(--muted); margin-top:.25rem; font-size:.8rem}
+
+.side-panel{display:grid; gap:.85rem}
+.side-card{
+  background:var(--card); backdrop-filter:blur(12px);
+  border:1.5px solid var(--card-border);
+  border-radius:18px; padding:1rem; font-size:.85rem; text-align:left;
+  box-shadow:0 8px 24px rgba(120,110,170,0.07);
+}
+.side-title{font-weight:700; color:#5e548e; margin-bottom:.55rem; font-size:.78rem; text-transform:uppercase}
+.inv{display:flex; flex-wrap:wrap; gap:.4rem}
+.chip{
+  background:var(--chip-bg); border:1px solid #d5cefa; border-radius:20px;
+  padding:.32rem .7rem; font-size:.8rem; font-weight:600; cursor:pointer; transition:.15s;
+}
+.chip:hover{border-color:var(--accent-dark); background:#e4f8f6; transform:scale(1.03)}
+.log-list{max-height:185px; overflow-y:auto; display:grid; gap:.45rem; font-size:.8rem; color:var(--muted)}
+.log-item{border-bottom:1px solid #ece9fa; padding-bottom:.35rem; line-height:1.35}
+
+#toast{
+  position:fixed; bottom:18px; right:18px; left:18px; max-width:440px; margin:0 auto; z-index:30;
+  background:#ffffff; border:2px solid var(--accent); color:var(--text);
+  padding:.8rem 1.1rem; border-radius:16px; font-size:.9rem; font-weight:600;
+  box-shadow:0 12px 32px rgba(70,60,110,0.18);
+  transform:translateY(120px); opacity:0; transition:all .35s ease;
+  pointer-events:none; text-align:center;
+}
+#toast.show{transform:translateY(0); opacity:1}
+
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(43,45,66,0.45); backdrop-filter:blur(5px);
+  display:none; align-items:center; justify-content:center; z-index:25; padding:16px;
+}
+.modal-overlay.active{display:flex; animation:fadeIn .25s ease}
+.modal-box{
+  background:#ffffff; border:2px solid var(--accent2); border-radius:24px;
+  max-width:440px; width:100%; padding:1.5rem; text-align:center;
+  box-shadow:0 20px 50px rgba(43,45,66,0.25);
+}
+
+.maze-wrap{
+  background:var(--card); backdrop-filter:blur(14px);
+border:1.5px solid var(--card-border);
+border-radius:24px; padding:1rem; margin-bottom:.8rem;
+box-shadow:0 14px 36px rgba(120,110,170,0.12);
+}
+.canvas-container{
+position:relative; width:100%; max-width:640px; margin:0 auto;
+border-radius:18px; overflow:hidden; border:2px solid #d5cefa;
+box-shadow:0 10px 28px rgba(80,70,130,0.15);
+touch-action:none;
+}
+#maze3d{
+display:block; width:100%; height:auto; aspect-ratio:16/10;
+background:#eef2ff;
+}
+.controls-3d{
+display:grid; grid-template-columns:repeat(3, minmax(64px, 84px)); gap:8px;
+justify-content:center; margin-top:.9rem; user-select:none;
+}
+.ctrl-btn{
+height:52px; border-radius:15px; border:1.5px solid #d5cefa;
+background:#ffffff; color:var(--text); font-size:1.15rem; font-weight:700;
+cursor:pointer; box-shadow:0 4px 12px rgba(120,110,170,0.08);
+display:flex; flex-direction:column; align-items:center; justify-content:center;
+transition:.1s;
+}
+.ctrl-btn span{font-size:.65rem; color:var(--muted); font-weight:600}
+.ctrl-btn:active{background:var(--accent); color:#fff; transform:scale(0.95)}
+.ctrl-btn:active span{color:#fff}
+.center{text-align:center}
+.muted{color:var(--muted); font-size:.92rem}
+.score{font-size:2.8rem; font-weight:800; color:#5e548e; margin:.4rem 0}
+.badges-wrap{display:flex; flex-wrap:wrap; justify-content:center; gap:.45rem; margin:.9rem 0}
+.badge{
+display:inline-block; padding:.4rem .9rem; border-radius:20px;
+background:#eefbf9; border:1.5px solid #bdece6; color:#238b83;
+font-size:.85rem; font-weight:600;
+}
+.badge.easter{border-color:#eab6ea; background:#fdf2fd; color:#a84ca8}
+
+
+🎲 
+Событие в коридоре!
+🎒
+ПЕРВЫЙ ДЕНЬ: 3D-ИНТЕРАКТИВ
+Проживи насыщенный день первокурсника в пастельном кампусе: исследуй аудитории, слушай озвучку персонажей, лови случайные события и пройди настоящий 3D-лабиринт 4-го корпуса!
+▶ Начать учебный год
+
+🕗 08:00 — День 1
+📍 Главный вход
+
+🔊 Повтор
+🎙️ Вкл
+🏆 0
+
+⚡ Энергия100
+
+
+
+⭐ Репутация50
+
+
+
+💰 Бюджет100₽
+
+
+
+🍀 Удача50
+
+
+Утро
+🎙️ Рассказчик
+🔍 Исследовать окружение:
+
+
+🎒 Рюкзак (нажми на вещь)
+Пока пусто
+
+
+📜 Хроника дня
+
+
+
+
+🧭 3D-Лабиринт 4-го корпуса
+Конспекты: 0/3 | Шаги: 55
+
+Собери 3 конспекта (📚) и найди выход (🚪)! Кофе (☕) даёт +12 шагов, вахтёр (👮) без пропуска отнимает 8 шагов. Управление: WASD / Стрелки / Свайпы / Кнопки.
+↩️Влево
+⬆️Вперёд
+↪️Вправо
+
+⬇️Назад
+
+
+
+🏆
+День завершён
+0
+🔄 Прожить день заново
+
+(function initFloatingBg(){
+const bg = document.getElementById('bg-canvas');
+const icons = ['📚','☕','✏️','🎓','📐','🍀','🎒','📎','💡','🌟'];
+for(let i = 0; i < 18; i++){
+const el = document.createElement('div');
+el.className = 'bg-floater';
+el.textContent = icons[i % icons.length];
+el.style.left = (Math.random() * 96) + 'vw';
+el.style.fontSize = (1.2 + Math.random() * 1.1) + 'rem';
+el.style.animationDuration = (16 + Math.random() * 18) + 's';
+el.style.animationDelay = (-Math.random() * 20) + 's';
+bg.appendChild(el);
+}
+})();
+const AudioFX = {
+ctx: null,
+init(){
+if(!this.ctx){
+const AC = window.AudioContext || window.webkitAudioContext;
+if(AC) this.ctx = new AC();
+}
+if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+},
+play(type){
+this.init();
+if(!this.ctx) return;
+const now = this.ctx.currentTime;
+const osc = this.ctx.createOscillator();
+const gain = this.ctx.createGain();
+osc.connect(gain);
+gain.connect(this.ctx.destination);
+if(type === 'click'){
+osc.type = 'sine';
+osc.frequency.setValueAtTime(520, now);
+osc.frequency.exponentialRampToValueAtTime(680, now + 0.08);
+gain.gain.setValueAtTime(0.08, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+osc.start(now); osc.stop(now + 0.09);
+} else if(type === 'good'){
+osc.type = 'triangle';
+osc.frequency.setValueAtTime(440, now);
+osc.frequency.setValueAtTime(554, now + 0.08);
+osc.frequency.setValueAtTime(659, now + 0.16);
+gain.gain.setValueAtTime(0.11, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+osc.start(now); osc.stop(now + 0.32);
+} else if(type === 'bad'){
+osc.type = 'sawtooth';
+osc.frequency.setValueAtTime(240, now);
+osc.frequency.linearRampToValueAtTime(160, now + 0.25);
+gain.gain.setValueAtTime(0.08, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+osc.start(now); osc.stop(now + 0.26);
+} else if(type === 'step'){
+osc.type = 'sine';
+osc.frequency.setValueAtTime(150, now);
+osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+gain.gain.setValueAtTime(0.06, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+osc.start(now); osc.stop(now + 0.06);
+} else if(type === 'easter'){
+osc.type = 'sine';
+[523, 659, 784, 1046].forEach((f, idx) => osc.frequency.setValueAtTime(f, now + idx * 0.07));
+gain.gain.setValueAtTime(0.12, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+osc.start(now); osc.stop(now + 0.38);
+}
+}
+};
+const S = {
+energy: 100, rep: 50, money: 100, luck: 50, score: 0,
+hour: 8, inv: [], easterEggs: [], log: [], scenesPassed: 0
+};
+let sceneQueue = [];
+let current = null;
+let logoClicks = 0;
+let clockClicks = 0;
+let luckClicks = 0;
+let voiceEnabled = true;
+let lastSpokenText = "";
+let lastVoiceRole = "narrator";
+const VOICE_PROFILES = {
+narrator: { pitch: 1.02, rate: 1.05, label: "🎙️ Рассказчик" },
+guard:    { pitch: 0.72, rate: 0.92, label: "👮 Вахтёр" },
+prof:     { pitch: 0.85, rate: 0.96, label: "👨‍🏫 Профессор" },
+buffet:   { pitch: 1.25, rate: 1.08, label: "👩‍🍳 Буфетчица" },
+dean:     { pitch: 1.18, rate: 1.12, label: "👩‍💼 Секретарь деканата" },
+lib:      { pitch: 0.95, rate: 0.88, label: "👵 Библиотекарь" },
+student:  { pitch: 1.12, rate: 1.12, label: "🎸 Одногруппник" },
+cat:      { pitch: 1.55, rate: 1.15, label: "🐈 Кот Барсик" }
+};
+function speak(text, role = "narrator"){
+lastSpokenText = text;
+lastVoiceRole = role;
+const prof = VOICE_PROFILES[role] || VOICE_PROFILES.narrator;
+const badge = document.getElementById('speakerBadge');
+if(badge) badge.textContent = prof.label;
+if(!voiceEnabled || !('speechSynthesis' in window)) return;
+window.speechSynthesis.cancel();
+const cleanText = text.replace(/[«»"📍🕗🎒☕📄🪪📗🗺️📝🔮🎤👾🎸😴🤸🕺🎛️🚪💻🍀🎲🧶]/g, '');
+const utter = new SpeechSynthesisUtterance(cleanText);
+utter.lang = 'ru-RU';
+utter.pitch = prof.pitch;
+utter.rate = prof.rate;
+const voices = window.speechSynthesis.getVoices();
+const ruVoice = voices.find(v => v.lang.includes('ru'));
+if(ruVoice) utter.voice = ruVoice;
+window.speechSynthesis.speak(utter);
+}
+if('speechSynthesis' in window){
+window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+}
+document.getElementById('replayVoiceBtn').addEventListener('click', () => {
+AudioFX.play('click');
+if(lastSpokenText) speak(lastSpokenText, lastVoiceRole);
+});
+document.getElementById('toggleVoiceBtn').addEventListener('click', (e) => {
+AudioFX.play('click');
+voiceEnabled = !voiceEnabled;
+e.target.textContent = voiceEnabled ? '🎙️ Вкл' : '🔇 Выкл';
+e.target.classList.toggle('muted-voice', !voiceEnabled);
+if(!voiceEnabled && 'speechSynthesis' in window){
+window.speechSynthesis.cancel();
+} else if(lastSpokenText){
+speak(lastSpokenText, lastVoiceRole);
+}
+});
+const ITEM_INFO = {
+"📝 Древняя шпора": "Пожелтевший листок с формулами 2007 года. Пахнет историей и сданной сессией.",
+"🗺️ Схема этажей": "Салфетка от охранника. Даёт +15 шагов в 3D-лабиринте 4-го корпуса.",
+"☕ Стакан кофе": "Горячий двойной эспрессо. Пригодится для подкупа в деканате!",
+"🪪 Студенческий": "Твой главный документ. С ним вахтёр в 3D-лабиринте пропустит без штрафа!",
+"📗 Зачётка": "Пока пустая, но уже греет душу и притягивает халяву на тестах.",
+"🧶 Клубок ниток": "Трофей от университетского кота Барсика. Приносит удачу!"
+};
+document.getElementById('startBtn').addEventListener('click', () => { AudioFX.play('good'); startGame(); });
+document.getElementById('restartBtn').addEventListener('click', () => { AudioFX.play('good'); startGame(); });
+document.getElementById('clock').addEventListener('click', clockEasterEgg);
+document.getElementById('titleLogo').addEventListener('click', () => {
+AudioFX.play('click');
+logoClicks++;
+if(logoClicks === 5){
+unlockEaster('🎒 Секрет рюкзака', 'Ты нашёл на дне старую шпаргалку ещё до начала игры!');
+if(!S.inv.includes('📝 Древняя шпора')) S.inv.push('📝 Древняя шпора');
+triggerBgEffect('easter', '✨');
+speak('Ого! Ты нашёл старую шпаргалку на дне рюкзака!', 'narrator');
+}
+});
+document.querySelector('[data-stat="luck"]').addEventListener('click', () => {
+AudioFX.play('click');
+luckClicks++;
+if(luckClicks === 5 && !S.easterEggs.includes('🍀 Потёртый клевер')){
+unlockEaster('🍀 Потёртый клевер', 'Ты натёр индикатор удачи до блеска (+15 к удаче)!');
+S.luck = Math.min(100, S.luck + 15);
+S.score += 20;
+triggerBgEffect('easter', '🍀');
+updateHUD();
+} else {
+showToast('🍀 Удача влияет на случайные события и проверки в коридорах!');
+}
+});
+function clockEasterEgg(){
+AudioFX.play('click');
+clockClicks++;
+if(clockClicks === 4 && !S.easterEggs.includes('⏳ Повелитель времени')){
+unlockEaster('⏳ Повелитель времени', 'Ты так усердно тыкал в часы, что выгадал лишние 10 минут сна!');
+S.energy = Math.min(100, S.energy + 15);
+S.score += 25;
+triggerBgEffect('easter', '⏳');
+speak('Ты взломал время и выгадал лишние десять минут отдыха!', 'narrator');
+updateHUD();
+}
+}
+function unlockEaster(title, desc){
+if(!S.easterEggs.includes(title)){
+AudioFX.play('easter');
+S.easterEggs.push(title);
+showToast('🥚 Пасхалка: ' + title + '!');
+addLog('🥚 ' + desc);
+}
+}
+function triggerBgEffect(type, emoji){
+document.body.classList.remove('fx-good', 'fx-bad', 'fx-easter', 'fx-shake');
+void document.body.offsetWidth;
+if(type === 'good'){
+document.body.classList.add('fx-good');
+spawnParticles(emoji || '✨', 8);
+} else if(type === 'bad'){
+document.body.classList.add('fx-bad', 'fx-shake');
+spawnParticles(emoji || '💢', 6);
+} else if(type === 'easter'){
+document.body.classList.add('fx-easter');
+spawnParticles(emoji || '🥚', 14);
+}
+setTimeout(() => {
+document.body.classList.remove('fx-good', 'fx-bad', 'fx-easter', 'fx-shake');
+}, 1300);
+}
+function spawnParticles(char, count){
+for(let i = 0; i < count; i++){
+const p = document.createElement('div');
+p.className = 'particle';
+p.textContent = char;
+p.style.left = (15 + Math.random() * 70) + 'vw';
+p.style.top = (40 + Math.random() * 40) + 'vh';
+p.style.animationDelay = (Math.random() * 0.25) + 's';
+document.body.appendChild(p);
+setTimeout(() => p.remove(), 2400);
+}
+}
+function showToast(msg){
+const t = document.getElementById('toast');
+t.textContent = msg;
+t.classList.add('show');
+setTimeout(() => t.classList.remove('show'), 3200);
+}
+function addLog(text){
+const h = String(S.hour).padStart(2,'0') + ':00';
+S.log.unshift('[' + h + '] ' + text);
+const box = document.getElementById('logList');
+box.innerHTML = S.log.map(item => '' + item + '').join('');
+}
+function go(id){
+document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+}
+function updateHUD(){
+document.getElementById('energyVal').textContent = S.energy;
+document.getElementById('repVal').textContent = S.rep;
+document.getElementById('moneyVal').textContent = S.money + '₽';
+document.getElementById('luckVal').textContent = S.luck;
+document.getElementById('scoreVal').textContent = S.score;
+document.getElementById('energyBar').style.width = Math.max(0, S.energy) + '%';
+document.getElementById('energyBar').style.background = S.energy < 30 ? 'var(--err)' : 'var(--ok)';
+document.getElementById('repBar').style.width = Math.max(0, S.rep) + '%';
+document.getElementById('moneyBar').style.width = Math.min(100, Math.max(0, S.money)) + '%';
+document.getElementById('luckBar').style.width = Math.max(0, S.luck) + '%';
+const h = String(S.hour).padStart(2,'0');
+document.getElementById('clock').textContent = '🕗 ' + h + ':00 — День 1';
+const inv = document.getElementById('inv');
+if(S.inv.length === 0){
+inv.innerHTML = 'Пока пусто';
+} else {
+inv.innerHTML = '';
+S.inv.forEach(i => {
+const c = document.createElement('span');
+c.className = 'chip';
+c.textContent = i;
+c.title = 'Нажми, чтобы осмотреть';
+c.addEventListener('click', () => {
+AudioFX.play('click');
+const desc = ITEM_INFO[i] || 'Полезная вещь первокурсника.';
+showToast(i + ': ' + desc);
+speak(desc, 'narrator');
+});
+inv.appendChild(c);
+});
+}
+}
+function shuffleArray(arr){
+const copy = [...arr];
+for(let i = copy.length - 1; i > 0; i--){
+const j = Math.floor(Math.random() * (i + 1));
+[copy[i], copy[j]] = [copy[j], copy[i]];
+}
+return copy;
+}
+const RANDOM_ENCOUNTERS = [
+{
+icon: "📄", title: "Листопад из конспектов!",
+text: "Навстречу бежит запыхавшаяся староста с огромной стопкой бумаг. Папка выскальзывает из её рук прямо перед тобой!",
+opts: [
+{ t: "Молниеносно поймать стопку (проверка Удачи)", checkLuck: 50, winSay: "Ты поймал все листы в воздухе! Староста в восторге (+15 Репутации).", failSay: "Поймать удалось только половину, но за попытку спасибо (+5 Репутации).", winEff:{rep:15, luck:5}, failEff:{rep:5} },
+{ t: "Аккуратно помочь собрать с пола", eff:{rep:10, energy:-5}, say: "Вы вместе быстро собрали все листы (+10 Репутации)." }
+]
+},
+{
+icon: "🎫", title: "Находка у автомата",
+text: "Возле кофейного автомата на подоконнике лежит забытый купон на бесплатную выпечку в столовой.",
+opts: [
+{ t: "Съесть булочку прямо сейчас", eff:{energy:18}, say: "Тёплая булочка с корицей вернула силы (+18 Энергии)!" },
+{ t: "Отдать голодному первокурснику рядом", eff:{rep:15, luck:10}, say: "Парень чуть не расплакался от счастья (+15 Репутации, +10 Удачи)." }
+]
+},
+{
+icon: "💧", title: "Мокрый пол в коридоре",
+text: "Уборщица только что протёрла плитку. Впереди скользкий участок, а до звонка осталась минута!",
+opts: [
+{ t: "Проскользить как фигурист (проверка Удачи)", checkLuck: 55, winSay: "Идеальный пируэт! Все в коридоре захлопали (+15 Репутации).", failSay: "Ты эффектно поскользнулся, но приземлился на рюкзак (-10 Энергии).", winEff:{rep:15}, failEff:{energy:-10} },
+{ t: "Обойти вдоль стенки шажками", eff:{energy:-3}, say: "Медленно, но без падений (-3 Энергии)." }
+]
+}
+];
+function triggerRandomEncounter(callback){
+const ev = RANDOM_ENCOUNTERS[Math.floor(Math.random() * RANDOM_ENCOUNTERS.length)];
+const modal = document.getElementById('randomModal');
+document.getElementById('rndIcon').textContent = ev.icon;
+document.getElementById('rndTitle').textContent = ev.title;
+document.getElementById('rndText').textContent = ev.text;
+const box = document.getElementById('rndChoices');
+box.innerHTML = '';
+ev.opts.forEach(opt => {
+const btn = document.createElement('div');
+btn.className = 'choice';
+btn.textContent = opt.t;
+btn.addEventListener('click', () => {
+modal.classList.remove('active');
+let msg = opt.say;
+let eff = opt.eff || {};
+if(opt.checkLuck){
+const roll = S.luck + (Math.random() * 30 - 15);
+if(roll >= opt.checkLuck){
+msg = opt.winSay;
+eff = opt.winEff;
+AudioFX.play('good');
+triggerBgEffect('good', '🍀');
+} else {
+msg = opt.failSay;
+eff = opt.failEff;
+AudioFX.play('bad');
+triggerBgEffect('bad', '💦');
+}
+} else {
+AudioFX.play('good');
+triggerBgEffect('good', '✨');
+}
+if(eff.energy) S.energy = Math.min(100, Math.max(0, S.energy + eff.energy));
+if(eff.rep) S.rep = Math.min(100, Math.max(0, S.rep + eff.rep));
+if(eff.luck) S.luck = Math.min(100, Math.max(0, S.luck + eff.luck));
+S.score += 10;
+addLog(msg);
+showToast(msg);
+updateHUD();
+callback();
+});
+box.appendChild(btn);
+});
+modal.classList.add('active');
+}
+const EVENTS = [
+{
+hour: 8, loc: "📍 Главный вход", tag: "Пролог", role: "guard",
+text: "Утро 1 сентября. Огромный светлый холл гудит как улей. На вахте суровый охранник проверяет пропуска: «Молодой человек, куда без документа?»",
+inspect: [
+{ label: "🪴 Заглянуть за большой фикус", say: "За фикусом блестит монетка в 15 рублей! Удачная находка.", money: 15, luck: 5, role: "narrator" },
+{ label: "📋 Постучать по турникету", say: "Турникет сердито пискнул, а охранник покосился на тебя.", rep: -3, role: "guard" },
+{ label: "🪞 Поправить причёску у зеркала", say: "Выглядишь на все сто! Уверенность прибавилась.", rep: 4, role: "narrator" }
+],
+opts: [
+{t:"Вежливо поздороваться и спросить дорогу", eff:{rep:+10, luck:+5}, pts:10, fx:'good', emoji:'🫡', role:'guard', say:"Ладно, проходи, первокурсник. Вот тебе схема этажей, не потеряйся.", item:"🗺️ Схема этажей"},
+{t:"Проскочить в толпе старшекурсников", eff:{energy:-5, luck:+10}, pts:15, fx:'good', emoji:'🥷', role:'narrator', say:"Ты ловко слился с толпой и прошёл турникет как свой!"},
+{t:"Искать расписание на стене самостоятельно", eff:{energy:-12}, pts:5, fx:'bad', emoji:'😵‍💫', role:'narrator', say:"Ты пятнадцать минут изучал стенд прошлого семестра и немного выдохся."},
+{t:"Показать охраннику старую шпору вместо пропуска", reqItem:"📝 Древняя шпора", secret:true, eff:{rep:+25, luck:+20}, pts:40, fx:'easter', emoji:'👑', role:'guard', easter:["👑 Легенда вахты", "Охранник принял шпору за VIP-пропуск выпускника 2007 года!"], say:"Ого, раритет две тысячи седьмого года! Проходите, товарищ профессор!"}
+]
+},
+{
+hour: 9, loc: "📍 Аудитория 304", tag: "Первая пара", role: "prof",
+text: "Лекция по высшей математике. Профессор поправляет очки: «Ну что, первокурсники, кто смелый и выйдет к доске вспомнить школьную программу?»",
+inspect: [
+{ label: "🪑 Проверить ящик парты", say: "Внутри забытый цветной маркер! Пригодится.", luck: 5, role: "narrator" },
+{ label: "🪟 Выглянуть в окно на двор", say: "Во дворе греется рыжий кот. Красота!", energy: 4, role: "narrator" },
+{ label: "📐 Покрутить транспортир соседа", say: "Сосед улыбнулся и шепнул формулу дискриминанта.", rep: 4, role: "student" }
+],
+opts: [
+{t:"Поднять руку и выйти к доске первым", eff:{rep:+20, energy:-15}, pts:25, fx:'good', emoji:'🧠', role:'prof', say:"Хвалю за смелость! Немного напутали со знаком, но ход мысли верный."},
+{t:"Сделать вид, что усердно записываешь", eff:{rep:+5, energy:-5}, pts:10, fx:'good', emoji:'✍️', role:'narrator', say:"Классическая тактика выживания сработала безупречно."},
+{t:"Спрятаться за широкой спиной соседа", eff:{rep:-10, energy:+5}, pts:0, fx:'bad', emoji:'🙈', role:'prof', say:"Я вас всё равно вижу на третьем ряду, не прячьтесь."},
+{t:"Подмигнуть профессору и попросить автомат", eff:{rep:-25, luck:+15}, pts:30, fx:'easter', emoji:'😎', role:'prof', easter:["😎 Дерзкий новичок", "Профессор оценил юмор, но запомнил тебя на всю сессию."], say:"Ха-ха! Автомат у нас только в буфете с газировкой. Увидимся на экзамене!"}
+]
+},
+{
+hour: 10, loc: "📍 Студенческий буфет", tag: "Большая перемена", role: "buffet",
+text: "В животе урчит на весь коридор. Буфетчица громко командует: «Следующий! Не задерживаем очередь, берите сосиски в тесте, пока горячие!»",
+inspect: [
+{ label: "🎰 Потрясти автомат с батончиками", say: "Из автомата выпал лишний шоколадный батончик! Энергия прибавилась.", energy: 10, luck: 5, role: "narrator" },
+{ label: "🐈 Погладить буфетного кота Барсика", say: "Мур-мяу! Барсик подарил тебе счастливый клубок ниток.", item: "🧶 Клубок ниток", rep: 5, role: "cat" },
+{ label: "🧂 Проверить солонку на столике", say: "Под салфетницей завалялись 10 рублей сдачи!", money: 10, role: "narrator" }
+],
+opts: [
+{t:"Взять двойной эспрессо и сосиску в тесте", cost:35, eff:{energy:+30, luck:+5}, pts:15, fx:'good', emoji:'☕', role:'buffet', say:"Держи, сынок! Кофе крепкий, до вечера точно дотянешь!", item:"☕ Стакан кофе"},
+{t:"Купить только дешёвый чай с сухариками", cost:15, eff:{energy:+12}, pts:10, fx:'good', emoji:'🍵', role:'buffet', say:"Вот твой чай, сдачу не забудь."},
+{t:"Постоять в очереди, но уйти ни с чем", eff:{energy:-15, luck:-10}, pts:0, fx:'bad', emoji:'😫', role:'narrator', say:"Звонок прозвенел прямо перед твоим носом."},
+{t:"Поделиться схемой этажей со старшекурсником", reqItem:"🗺️ Схема этажей", eff:{rep:+15, energy:+20}, pts:25, fx:'good', emoji:'🤝', role:'student', say:"От души, бро! Вот тебе шаурма без очереди за выручку!"}
+]
+},
+{
+hour: 11, loc: "📍 Деканат", tag: "Бюрократия", role: "dean",
+text: "В коридоре толпа. Из-за двери деканата слышен строгий голос секретаря: «Без медицинской справки студенческий билет не оформляю!»",
+inspect: [
+{ label: "🖊️ Проверить ручку на цепочке", say: "Она пишет! Настоящее чудо университетской бюрократии.", luck: 5, role: "narrator" },
+{ label: "📂 Полистать стенд с приказами", say: "Ты узнал, что стипендия приходит двадцать пятого числа.", rep: 5, role: "narrator" },
+{ label: "🪴 Полить цветок в коридоре", say: "Секретарь заметила твою заботу и улыбнулась.", rep: 6, role: "dean" }
+],
+opts: [
+{t:"Отстоять очередь и сдать справку по форме", eff:{rep:+15, energy:-15}, pts:20, fx:'good', emoji:'📄', role:'dean', say:"Всё верно оформлено. Держите ваш студенческий билет!", item:"🪪 Студенческий"},
+{t:"Попросить старосту сдать документы за тебя", eff:{rep:-5, luck:+10}, pts:10, fx:'good', emoji:'🙏', role:'student', say:"Ладно, закину твои бумажки вместе со своими."},
+{t:"Отложить бумажную волокиту на потом", eff:{rep:-20, luck:-10}, pts:0, fx:'bad', emoji:'📉', role:'dean', say:"Так и запишем: первый должник уже появился."},
+{t:"Угостить секретаря горячим кофе из буфета", reqItem:"☕ Стакан кофе", secret:true, eff:{rep:+30, luck:+20}, pts:45, fx:'easter', emoji:'💖', role:'dean', easter:["💖 Мастер дипломатии", "В деканате тебя теперь знают по имени и улыбаются!"], say:"Ой, спасибо огромное! Давайте вашу справку, оформлю за секунду без очереди!"}
+]
+},
+{
+hour: 12, loc: "📍 Библиотека", tag: "Квест", role: "lib",
+text: "Тишина читального зала. Библиотекарь смотрит поверх очков: «Так, первокурсник, предъявите ваш документ для выдачи учебников».",
+inspect: [
+{ label: "📖 Понюхать старый фолиант", say: "Запах знаний и пыли веков слегка кружит голову.", luck: 5, role: "narrator" },
+{ label: "🤫 Сделать «Тсс!» громкому соседу", say: "Библиотекарь одобрительно кивнула тебе.", rep: 8, role: "lib" },
+{ label: "🕯️ Поправить настольную лампу", say: "Свет стал мягче, глаза отдохнули.", energy: 5, role: "narrator" }
+],
+opts: [
+{t:"Показать свежий студенческий билет", reqItem:"🪪 Студенческий", eff:{rep:+15, energy:-5}, pts:25, fx:'good', emoji:'📚', role:'lib', say:"Отлично, вот ваш комплект учебников и зачётная книжка. Берегите её!", item:"📗 Зачётка"},
+{t:"Убедить выдать книги под честное слово", eff:{luck:-10, energy:-10}, pts:10, fx:'good', emoji:'🗣️', role:'lib', say:"Хорошо, но только под мою личную ответственность!"},
+{t:"Сказать, что будешь читать всё с телефона", eff:{rep:-10}, pts:5, fx:'bad', emoji:'📱', role:'lib', say:"Ох уж эта молодёжь, совсем бумажные книги разлюбили."},
+{t:"Найти книгу «Как сдать сессию за одну ночь»", secret:true, eff:{luck:+25, energy:-5}, pts:35, fx:'easter', emoji:'🔮', role:'narrator', easter:["🔮 Тайное знание", "Между страниц ты нашёл заначку в 50 рублей!"], say:"Внутри оказалась закладка с купюрой на пятьдесят рублей!", bonusMoney:50}
+]
+},
+{
+hour: 13, loc: "📍 Внутренний дворик", tag: "Социализация", role: "student",
+text: "Большая перемена на солнце. Одногруппник с гитарой зовёт: «Эй, новенький! Подсаживайся к нам, споём что-нибудь для души!»",
+inspect: [
+{ label: "🪙 Посмотреть под скамейку", say: "Кто-то выронил 20 рублей! Неплохой бонус.", money: 20, role: "narrator" },
+{ label: "🧶 Поиграть клубком с уличным котом", reqItem: "🧶 Клубок ниток", say: "Кот в восторге! Вся группа умиляется и ставит лайки.", rep: 15, luck: 10, role: "cat" },
+{ label: "🌸 Понюхать клумбу у фонтана", say: "Свежий воздух и аромат цветов отлично бодрят!", energy: 6, role: "narrator" }
+],
+opts: [
+{t:"Подсесть к гитаристу и подпеть", eff:{rep:+25, energy:-10}, pts:25, fx:'good', emoji:'🎸', role:'student', say:"Красава! Отлично спели, вечером собираемся в общаге, приходи!"},
+{t:"Обсудить с отличниками план подготовки", eff:{rep:+10, luck:+15}, pts:15, fx:'good', emoji:'🤓', role:'narrator', say:"Тебя добавили в закрытый чат с ответами на семинары."},
+{t:"Полежать на скамейке и вздремнуть", eff:{energy:+25, rep:-5}, pts:10, fx:'good', emoji:'😴', role:'narrator', say:"Двадцать минут здорового сна полностью восстановили силы."},
+{t:"Попытаться сделать сальто на газоне", eff:{energy:-25, rep:+15, luck:-15}, pts:20, fx:'bad', emoji:'🤸', role:'student', say:"Ого, вот это приземление! Зато ты уже звезда нашего паблика!"}
+]
+},
+{
+hour: 15, loc: "📍 Актовый зал", tag: "Посвящение", role: "student",
+text: "Старшекурсники устроили посвящение в студенты! Ведущий в микрофон кричит: «Нужен доброволец из первого курса на сцену прямо сейчас!»",
+inspect: [
+{ label: "🎛️ Покрутить ручку на пульте диджея", say: "В зале на секунду включился бит! Ведущий показал большой палец.", rep: 8, role: "narrator" },
+{ label: "🎭 Примерить маску за кулисами", say: "Ты почувствовал прилив артистической уверенности!", luck: 8, role: "narrator" },
+{ label: "🥤 Взять стакан лимонада у сцены", say: "Освежающий напиток прибавил бодрости.", energy: 7, role: "narrator" }
+],
+opts: [
+{t:"Выйти на сцену и станцевать импровизацию", eff:{rep:+30, energy:-20}, pts:30, fx:'good', emoji:'🕺', role:'student', say:"Зал взорвался аплодисментами! Ты официально душа потока!"},
+{t:"Помочь организаторам за кулисами со звуком", eff:{rep:+15, luck:+10}, pts:20, fx:'good', emoji:'🎛️', role:'narrator', say:"Тебя сразу позвали в студактив университета."},
+{t:"Тихо ускользнуть через запасной выход", eff:{energy:+10, rep:-10}, pts:5, fx:'bad', emoji:'🚪', role:'narrator', say:"Никто не заметил твоего исчезновения."},
+{t:"Вызвать декана на рэп-баттл", secret:true, eff:{rep:+40, energy:-25}, pts:50, fx:'easter', emoji:'🎤', role:'prof', easter:["🎤 МС Первокурсник", "Декан зачитал ответный фристайл про академическую задолженность!"], say:"Йоу, первокурсник, рифмы неплохие, но не забывай про матанализ!"}
+]
+},
+{
+hour: 16, loc: "📍 Кафедра информатики", tag: "Финальная пара", role: "prof",
+text: "Последняя пара дня! Преподаватель включает компьютеры: «Проверим ваши базовые знания. Запускаем входной тест, время пошло!»",
+inspect: [
+{ label: "🖱️ Постучать по старой мышке", say: "Шарик внутри на месте, курсор бегает шустро.", luck: 5, role: "narrator" },
+{ label: "🔌 Проверить сетевой кабель", say: "Интернет подключён, тест загрузился без зависаний.", energy: 5, role: "narrator" },
+{ label: "🪴 Потрогать кактус у монитора", say: "Говорят, он поглощает плохие оценки!", luck: 6, role: "narrator" }
+],
+opts: [
+{t:"Решать всё честным умом", eff:{energy:-20, rep:+15}, pts:25, fx:'good', emoji:'💻', role:'prof', say:"Хороший результат! Сразу видно, что в школе не спали."},
+{t:"Положить зачётку под клавиатуру на удачу", reqItem:"📗 Зачётка", eff:{luck:+20, rep:+10}, pts:30, fx:'good', emoji:'🍀', role:'narrator', say:"Магия зачётки сработала: попались самые лёгкие вопросы!"},
+{t:"Наугад прокликать варианты ответов", eff:{luck:-15, energy:-5}, pts:5, fx:'bad', emoji:'🎲', role:'prof', say:"Пятьдесят один процент... На грани, но зачту."},
+{t:"Открыть консоль разработчика F12 на тесте", secret:true, eff:{rep:+25, luck:+25}, pts:45, fx:'easter', emoji:'👾', role:'prof', easter:["👾 Юный хакер", "Препод увидел F12 и пригласил тебя на олимпиаду!"], say:"Ого, а вы знаете толк в веб-инспекторе! Записываю вас в сборную факультета."}
+]
+}
+];
+function startGame(){
+const keptSchpora = S.inv.includes('📝 Древняя шпора');
+const keptLogoEgg = S.easterEggs.includes('🎒 Секрет рюкзака');
+Object.assign(S, {
+energy: 100, rep: 50, money: 100, luck: 50, score: 0,
+hour: 8, scenesPassed: 0,
+inv: keptSchpora ? ['📝 Древняя шпора'] : [],
+easterEggs: keptLogoEgg ? ['🎒 Секрет рюкзака'] : [],
+log: []
+});
+clockClicks = 0;
+luckClicks = 0;
+document.getElementById('logList').innerHTML = '';
+sceneQueue = [...EVENTS];
+go('game');
+nextScene();
+}
+function proceedNext(){
+S.scenesPassed++;
+if((S.scenesPassed === 3 || S.scenesPassed === 6) && sceneQueue.length > 0 && S.energy > 0){
+triggerRandomEncounter(nextScene);
+} else {
+nextScene();
+}
+}
+function nextScene(){
+if(S.energy <= 0){
+endGame(true);
+return;
+}
+if(sceneQueue.length === 0){
+initMaze3D();
+return;
+}
+current = sceneQueue.shift();
+S.hour = current.hour;
+document.getElementById('loc').textContent = current.loc;
+document.getElementById('sceneTag').textContent = current.tag;
+updateHUD();
+document.getElementById('text').textContent = current.text;
+speak(current.text, current.role || 'narrator');
+const inspectZone = document.getElementById('inspectZone');
+inspectZone.innerHTML = '';
+(current.inspect || []).forEach(obj => {
+if(obj.reqItem && !S.inv.includes(obj.reqItem)) return;
+const ib = document.createElement('button');
+ib.type = 'button';
+ib.className = 'inspect-btn';
+ib.textContent = obj.label;
+ib.addEventListener('click', () => {
+if(ib.classList.contains('used')) return;
+ib.classList.add('used');
+AudioFX.play('good');
+if(obj.money) S.money += obj.money;
+if(obj.energy) S.energy = Math.min(100, Math.max(0, S.energy + obj.energy));
+if(obj.rep) S.rep = Math.min(100, Math.max(0, S.rep + obj.rep));
+if(obj.luck) S.luck = Math.min(100, Math.max(0, S.luck + obj.luck));
+if(obj.item && !S.inv.includes(obj.item)){
+S.inv.push(obj.item);
+showToast('🎒 Найдено: ' + obj.item);
+}
+S.score += 5;
+updateHUD();
+addLog(obj.say);
+showToast(obj.say);
+speak(obj.say, obj.role || 'narrator');
+triggerBgEffect('good', '🔍');
+});
+inspectZone.appendChild(ib);
+});
+const box = document.getElementById('choices');
+box.innerHTML = '';
+const availableOpts = current.opts.filter(opt => !opt.reqItem || S.inv.includes(opt.reqItem));
+const shuffledOpts = shuffleArray(availableOpts);
+shuffledOpts.forEach(opt => {
+const btn = document.createElement('div');
+btn.className = 'choice' + (opt.secret ? ' secret' : '');
+let hints = [];
+if(opt.secret) hints.push('✨ Особое действие');
+if(opt.cost) hints.push('Цена: ' + opt.cost + '₽');
+btn.innerHTML = opt.t + (hints.length ? ' ' + hints.join(' • ') + '' : '');
+if(opt.cost && S.money < opt.cost){
+btn.classList.add('disabled');
+btn.innerHTML += 'Недостаточно денег';
+} else {
+btn.addEventListener('click', () => makeChoice(opt));
+}
+box.appendChild(btn);
+});
+}
+function makeChoice(opt){
+if(opt.fx === 'bad') AudioFX.play('bad');
+else if(opt.fx === 'easter') AudioFX.play('easter');
+else AudioFX.play('good');
+if(opt.cost) S.money -= opt.cost;
+if(opt.bonusMoney) S.money += opt.bonusMoney;
+if(opt.eff.energy) S.energy = Math.min(100, S.energy + opt.eff.energy);
+if(opt.eff.rep) S.rep = Math.min(100, Math.max(0, S.rep + opt.eff.rep));
+if(opt.eff.luck) S.luck = Math.min(100, Math.max(0, S.luck + opt.eff.luck));
+if(opt.pts) S.score += opt.pts;
+if(opt.item && !S.inv.includes(opt.item)){
+S.inv.push(opt.item);
+showToast('🎒 Получено: ' + opt.item);
+}
+if(opt.easter){
+unlockEaster(opt.easter[0], opt.easter[1]);
+}
+triggerBgEffect(opt.fx || 'good', opt.emoji);
+addLog(opt.say);
+updateHUD();
+speak(opt.say, opt.role || 'narrator');
+document.getElementById('inspectZone').innerHTML = '';
+const textEl = document.getElementById('text');
+textEl.innerHTML = '' + opt.say + '';
+const box = document.getElementById('choices');
+box.innerHTML = '';
+const nextBtn = document.createElement('div');
+nextBtn.className = 'choice';
+nextBtn.style.textAlign = 'center';
+nextBtn.style.borderColor = 'var(--accent-dark)';
+nextBtn.style.fontWeight = '700';
+nextBtn.style.background = '#eefbf9';
+nextBtn.textContent = sceneQueue.length > 0 ? 'Продолжить день →' : 'Войти в 3D-лабиринт 4-го корпуса →';
+nextBtn.addEventListener('click', proceedNext);
+box.appendChild(nextBtn);
+}
+let maze3D = null;
+function initMaze3D(){
+go('mini');
+speak('Последнее испытание! Собери три конспекта в коридорах четвёртого корпуса и найди выход!', 'narrator');
+const baseMap = [,
+,
+,
+,
+,
+,
+,
+,
+,
+,
+[1,1,1,1,1,1,1,1,1,1,1]
+];
+const bonusSteps = S.inv.includes('🗺️ Схема этажей') ? 15 : 0;
+maze3D = {
+grid: baseMap.map(r => [...r]),
+gx: 1, gy: 1,
+dir: 0,
+renderX: 1.5, renderY: 1.5, renderAngle: 0,
+notes: 0,
+steps: 55 + bonusSteps,
+active: true
+};
+if(bonusSteps > 0){
+showToast('🗺️ Схема этажей дала +15 шагов в 3D-лабиринте!');
+}
+updateMazeStats();
+requestAnimationFrame(render3DLoop);
+}
+function updateMazeStats(){
+if(!maze3D) return;
+document.getElementById('miniStats').textContent =
+'Конспекты: ' + maze3D.notes + '/3 | Шаги: ' + maze3D.steps;
+}
+function turn3D(delta){
+if(!maze3D || !maze3D.active) return;
+AudioFX.play('step');
+maze3D.dir = (maze3D.dir + delta + 4) % 4;
+}
+function step3D(forward){
+if(!maze3D || !maze3D.active) return;
+const dirs = [[1,0],[0,1],[-1,0],[0,-1]];
+const [dx, dy] = dirs[maze3D.dir];
+const nx = maze3D.gx + (forward ? dx : -dx);
+const ny = maze3D.gy + (forward ? dy : -dy);
+if(ny < 0 || ny >= 11 || nx < 0 || nx >= 11) return;
+const target = maze3D.grid[ny][nx];
+if(target === 1){
+AudioFX.play('bad');
+showToast('🧱 Впереди стена 4-го корпуса!');
+return;
+}
+AudioFX.play('step');
+maze3D.gx = nx;
+maze3D.gy = ny;
+maze3D.steps--;
+if(target === 2){
+maze3D.notes++;
+maze3D.grid[ny][nx] = 0;
+S.score += 15;
+AudioFX.play('good');
+triggerBgEffect('good', '📚');
+showToast('📚 Конспект найден (' + maze3D.notes + '/3)!');
+if(maze3D.notes === 3){
+speak('Все конспекты собраны! Дверь выхода открыта!', 'narrator');
+}
+} else if(target === 3){
+maze3D.steps += 12;
+maze3D.grid[ny][nx] = 0;
+AudioFX.play('good');
+triggerBgEffect('good', '☕');
+showToast('☕ Горячий кофе: +12 шагов!');
+} else if(target === 4){
+maze3D.grid[ny][nx] = 0;
+if(S.inv.includes('🪪 Студенческий')){
+AudioFX.play('good');
+triggerBgEffect('good', '🪪');
+showToast('🪪 Показал студенческий — вахтёр пропустил без штрафа!');
+speak('А, свой человек, проходите!', 'guard');
+} else {
+maze3D.steps -= 8;
+AudioFX.play('bad');
+triggerBgEffect('bad', '👮');
+showToast('👮 Вахтёр задержал для проверки (-8 шагов)!');
+speak('Куда без студенческого?! Задержитесь на минутку!', 'guard');
+}
+} else if(target === 9){
+if(maze3D.notes >= 3){
+maze3D.active = false;
+S.score += 50 + maze3D.steps * 2;
+S.rep = Math.min(100, S.rep + 15);
+updateMazeStats();
+setTimeout(() => endGame(false, true), 450);
+return;
+} else {
+AudioFX.play('bad');
+showToast('🔒 Дверь заперта! Сначала собери все 3 конспекта.');
+speak('Дверь закрыта! Собери все три конспекта.', 'narrator');
+}
+}
+updateMazeStats();
+if(maze3D.steps <= 0 && maze3D.active){
+maze3D.active = false;
+setTimeout(() => endGame(false, false), 450);
+}
+}
+function render3DLoop(){
+if(!maze3D || !document.getElementById('mini').classList.contains('active')) return;
+const canvas = document.getElementById('maze3d');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+const targetX = maze3D.gx + 0.5;
+const targetY = maze3D.gy + 0.5;
+maze3D.renderX += (targetX - maze3D.renderX) * 0.25;
+maze3D.renderY += (targetY - maze3D.renderY) * 0.25;
+const targetAngle = maze3D.dir * (Math.PI / 2);
+let diff = targetAngle - maze3D.renderAngle;
+while(diff < -Math.PI) diff += Math.PI * 2;
+while(diff > Math.PI) diff -= Math.PI * 2;
+maze3D.renderAngle += diff * 0.25;
+const ceilGrad = ctx.createLinearGradient(0, 0, 0, H / 2);
+ceilGrad.addColorStop(0, '#e3defc');
+ceilGrad.addColorStop(1, '#f7f5ff');
+ctx.fillStyle = ceilGrad;
+ctx.fillRect(0, 0, W, H / 2);
+const floorGrad = ctx.createLinearGradient(0, H / 2, 0, H);
+floorGrad.addColorStop(0, '#eef7f5');
+floorGrad.addColorStop(1, '#cbeae4');
+ctx.fillStyle = floorGrad;
+ctx.fillRect(0, H / 2, W, H / 2);
+const fov = Math.PI / 2.7;
+const numRays = 160;
+const stripW = W / numRays;
+const zBuffer = new Array(numRays);
+for(let i = 0; i < numRays; i++){
+const rayAngle = (maze3D.renderAngle - fov / 2) + (i / numRays) * fov;
+const sin = Math.sin(rayAngle);
+const cos = Math.cos(rayAngle);
+let dist = 0;
+let hit = false;
+let hitSide = 0;
+while(!hit && dist < 14){
+dist += 0.04;
+const testX = Math.floor(maze3D.renderX + cos * dist);
+const testY = Math.floor(maze3D.renderY + sin * dist);
+if(testX < 0 || testX >= 11 || testY < 0 || testY >= 11){
+hit = true;
+dist = 14;
+} else if(maze3D.grid[testY][testX] === 1){
+hit = true;
+const blockX = maze3D.renderX + cos * dist - testX;
+const blockY = maze3D.renderY + sin * dist - testY;
+const edgeDist = Math.min(blockX, 1 - blockX, blockY, 1 - blockY);
+hitSide = (blockX < 0.06 || blockX > 0.94) ? 1 : 0;
+if(edgeDist < 0.03) hitSide = 2;
+}
+}
+const correctedDist = dist * Math.cos(rayAngle - maze3D.renderAngle);
+zBuffer[i] = correctedDist;
+const wallH = Math.min(H * 1.4, H / Math.max(0.15, correctedDist));
+const wallTop = (H - wallH) / 2;
+const shade = Math.max(0.45, 1 - correctedDist / 12);
+if(hitSide === 2){
+ctx.fillStyle = rgba(130, 118, 195, ${shade});
+} else if(hitSide === 1){
+ctx.fillStyle = rgb(${Math.round(188 * shade + 55)}, ${Math.round(178 * shade + 65)}, ${Math.round(235 * shade + 20)});
+} else {
+ctx.fillStyle = rgb(${Math.round(205 * shade + 45)}, ${Math.round(196 * shade + 52)}, ${Math.round(245 * shade + 10)});
+}
+ctx.fillRect(i * stripW, wallTop, stripW + 1, wallH);
+ctx.fillStyle = rgba(78, 205, 196, ${0.38 * shade});
+ctx.fillRect(i * stripW, wallTop + wallH * 0.62, stripW + 1, wallH * 0.12);
+}
+const sprites = [];
+for(let y = 0; y < 11; y++){
+for(let x = 0; x < 11; x++){
+const cell = maze3D.grid[y][x];
+if(cell >= 2){
+let icon = '📚';
+if(cell === 3) icon = '☕';
+if(cell === 4) icon = '👮';
+if(cell === 9) icon = maze3D.notes >= 3 ? '🚪' : '🔒';
+const dx = (x + 0.5) - maze3D.renderX;
+const dy = (y + 0.5) - maze3D.renderY;
+sprites.push({ icon, dist: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) });
+}
+}
+}
+sprites.sort((a, b) => b.dist - a.dist);
+sprites.forEach(sp => {
+let relAngle = sp.angle - maze3D.renderAngle;
+while(relAngle < -Math.PI) relAngle += Math.PI * 2;
+while(relAngle > Math.PI) relAngle -= Math.PI * 2;
+if(Math.abs(relAngle) < fov * 0.65 && sp.dist > 0.25){
+const screenX = (0.5 + relAngle / fov) * W;
+const rayIdx = Math.floor((screenX / W) * numRays);
+if(rayIdx >= 0 && rayIdx < numRays && sp.dist < zBuffer[rayIdx]){
+const size = Math.min(H * 0.65, (H / sp.dist) * 0.55);
+ctx.font = ${Math.round(size)}px sans-serif;
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+const bob = Math.sin(Date.now() / 260) * (size * 0.06);
+ctx.fillText(sp.icon, screenX, H / 2 + size * 0.12 + bob);
+}
+}
+});
+const mapSize = 110;
+const cellS = mapSize / 11;
+const pad = 12;
+ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+ctx.beginPath();
+if(ctx.roundRect){
+ctx.roundRect(W - mapSize - pad - 4, pad - 4, mapSize + 8, mapSize + 8, 12);
+} else {
+ctx.rect(W - mapSize - pad - 4, pad - 4, mapSize + 8, mapSize + 8);
+}
+ctx.fill();
+for(let y = 0; y < 11; y++){
+for(let x = 0; x < 11; x++){
+const v = maze3D.grid[y][x];
+if(v === 1) ctx.fillStyle = '#9b8ed6';
+else if(v === 2) ctx.fillStyle = '#4ecdc4';
+else if(v === 3) ctx.fillStyle = '#ffb84c';
+else if(v === 4) ctx.fillStyle = '#ff7b7b';
+else if(v === 9) ctx.fillStyle = maze3D.notes >= 3 ? '#6bcb77' : '#6c728a';
+else ctx.fillStyle = '#f3f1ff';
+ctx.fillRect(W - mapSize - pad + x * cellS, pad + y * cellS, cellS - 0.8, cellS - 0.8);
+}
+}
+const px = W - mapSize - pad + maze3D.renderX * cellS;
+const py = pad + maze3D.renderY * cellS;
+ctx.strokeStyle = '#5e548e';
+ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.moveTo(px, py);
+ctx.lineTo(px + Math.cos(maze3D.renderAngle) * 11, py + Math.sin(maze3D.renderAngle) * 11);
+ctx.stroke();
+ctx.fillStyle = '#2b2d42';
+ctx.beginPath();
+ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+ctx.fill();
+if(maze3D.active){
+requestAnimationFrame(render3DLoop);
+}
+}
+document.getElementById('btnFwd').addEventListener('click', () => step3D(true));
+document.getElementById('btnBack').addEventListener('click', () => step3D(false));
+document.getElementById('btnTurnL').addEventListener('click', () => turn3D(-1));
+document.getElementById('btnTurnR').addEventListener('click', () => turn3D(1));
+document.addEventListener('keydown', (e) => {
+if(!document.getElementById('mini').classList.contains('active')) return;
+if(['ArrowUp','w','W','ц','Ц'].includes(e.key)){ e.preventDefault(); step3D(true); }
+if(['ArrowDown','s','S','ы','Ы'].includes(e.key)){ e.preventDefault(); step3D(false); }
+if(['ArrowLeft','a','A','ф','Ф'].includes(e.key)){ e.preventDefault(); turn3D(-1); }
+if(['ArrowRight','d','D','в','В'].includes(e.key)){ e.preventDefault(); turn3D(1); }
+});
+let touchStartX = 0, touchStartY = 0;
+const canvasBox = document.getElementById('canvasBox');
+canvasBox.addEventListener('touchstart', (e) => {
+touchStartX = e.touches[0].clientX;
+touchStartY = e.touches[0].clientY;
+}, { passive: true });
+canvasBox.addEventListener('touchend', (e) => {
+const dx = e.changedTouches[0].clientX - touchStartX;
+const dy = e.changedTouches[0].clientY - touchStartY;
+if(Math.abs(dx) < 20 && Math.abs(dy) < 20){
+step3D(true);
+return;
+}
+if(Math.abs(dx) > Math.abs(dy)){
+turn3D(dx > 0 ? 1 : -1);
+} else {
+step3D(dy < 0);
+}
+}, { passive: true });
+function endGame(exhausted, mazeWon = false){
+go('end');
+const badgesBox = document.getElementById('badges');
+badgesBox.innerHTML = '';
+const addBadge = (text, isEaster = false) => {
+const b = document.createElement('span');
+b.className = 'badge' + (isEaster ? ' easter' : '');
+b.textContent = text;
+badgesBox.appendChild(b);
+};
+let finalSpeech = "";
+if(exhausted){
+AudioFX.play('bad');
+triggerBgEffect('bad', '🪫');
+document.getElementById('endIcon').textContent = '🪫';
+document.getElementById('endTitle').textContent = 'Батарейка села';
+finalSpeech = 'Ты уснул прямо на мягком диванчике в холле. Зато завтра точно выспишься!';
+} else {
+AudioFX.play('easter');
+triggerBgEffect('good', '🎓');
+document.getElementById('endIcon').textContent = mazeWon ? '🏆' : '🎓';
+document.getElementById('endTitle').textContent = mazeWon ? 'Триумф первокурсника!' : 'Первый день пройден!';
+finalSpeech = mazeWon
+? 'Ты собрал все конспекты, выбрался из 3D-лабиринта четвёртого корпуса и стал легендой потока!'
+: 'Шаги в лабиринте закончились, но вахтёр сжалился и выпустил тебя домой. Главное — ты выжил!';
+}
+document.getElementById('verdict').textContent = finalSpeech;
+speak(finalSpeech, 'narrator');
+if(S.rep >= 85) addBadge('⭐ Звезда потока');
+if(S.money >= 85) addBadge('💰 Мастер экономии');
+if(S.luck >= 80) addBadge('🍀 Любимчик фортуны');
+if(S.inv.includes('📗 Зачётка')) addBadge('📗 Зачётка на руках');
+if(S.inv.includes('🪪 Студенческий')) addBadge('🪪 Официальный студент');
+if(S.inv.includes('🧶 Клубок ниток')) addBadge('🐈 Друг Барсика');
+if(mazeWon) addBadge('🧭 Покоритель 3D-лабиринта');
+S.easterEggs.forEach(egg => addBadge(egg, true));
+document.getElementById('finalScore').textContent = S.score + ' очков';
+}
